@@ -1186,10 +1186,48 @@
   // ---------- State ----------
   const state = {
     bestEver: 0,
+    history: [],
     session: null,
     paused: false,
     audioCtx: null,
+    wakeLock: null,
   };
+
+  // ---------- Persistence (localStorage) ----------
+  const STORAGE_KEY = 'paean.v1';
+  function loadData() {
+    try {
+      const data = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+      state.bestEver = Number(data.bestEver) || 0;
+      state.history = Array.isArray(data.history) ? data.history : [];
+    } catch (e) { /* storage unavailable: keep defaults */ }
+  }
+  function saveData() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        bestEver: state.bestEver,
+        history: state.history.slice(-500),
+      }));
+    } catch (e) { /* storage full or unavailable */ }
+  }
+
+  // ---------- Screen wake lock ----------
+  async function requestWakeLock() {
+    if (!('wakeLock' in navigator) || state.wakeLock) return;
+    try {
+      state.wakeLock = await navigator.wakeLock.request('screen');
+      state.wakeLock.addEventListener('release', () => { state.wakeLock = null; });
+    } catch (e) { state.wakeLock = null; }
+  }
+  function releaseWakeLock() {
+    if (state.wakeLock) { state.wakeLock.release().catch(() => {}); state.wakeLock = null; }
+  }
+  // The lock is dropped automatically when the page is hidden: take it back on return
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && state.session) requestWakeLock();
+  });
+
+  loadData();
 
   // ---------- Utilities ----------
   function fmt(seconds) {
@@ -1287,6 +1325,18 @@
 
   function vibrate(pattern) {
     if (navigator.vibrate) navigator.vibrate(pattern);
+  }
+
+  // ---------- Speech ----------
+  function speak(text) {
+    if (!window.speechSynthesis) return;
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(text);
+    utter.lang = 'fr-FR';
+    utter.rate = 0.85;
+    utter.pitch = 1.0;
+    utter.volume = 1.0;
+    window.speechSynthesis.speak(utter);
   }
 
   // ---------- Modes ----------
@@ -1575,15 +1625,37 @@
   }
 
   // ---------- Session runner ----------
+
+  // Insert a 1-second "Go!" splash before each hold / max-hold phase
+  function insertCountdownsBeforeHolds(phases) {
+    const result = [];
+    for (const phase of phases) {
+      if (phase.type === 'hold' || phase.type === 'max-hold') {
+        result.push({ type: 'pre-hold', duration: 1 });
+      }
+      result.push(phase);
+    }
+    return result;
+  }
+
   function startSession(cfg) {
     ensureAudio();
+    requestWakeLock();
+    // Unlock speech synthesis on iOS during the user-gesture call stack
+    if (window.speechSynthesis) {
+      window.speechSynthesis.cancel();
+      window.speechSynthesis.speak(new SpeechSynthesisUtterance(''));
+    }
+    const phasesWithCountdowns = insertCountdownsBeforeHolds(cfg.phases);
     state.session = {
-      cfg,
+      cfg: { ...cfg, phases: phasesWithCountdowns },
       phaseIdx: 0,
       phaseStart: performance.now(),
       holds: [],
       totalHoldTime: 0,
       completedCycles: 0,
+      _lastCountBeat: -1,
+      _speechQueued: false,
     };
     state.paused = false;
     document.getElementById('pauseBtn').textContent = 'Pause';
@@ -1620,27 +1692,74 @@
     const circumference = 2 * Math.PI * 94;
     ring.setAttribute('stroke-dasharray', circumference);
 
+    if (phase.type === 'pre-hold') {
+      const remain = phase.duration - elapsed;
+
+      // Speak "go" + gong once
+      if (!state.session._speechQueued) {
+        state.session._speechQueued = true;
+        speak('go');
+        gong();
+        vibrate([100, 60, 100]);
+      }
+
+      phaseLabel.textContent = 'Go !';
+      cycleLabel.textContent = '';
+      timerEl.textContent = 'Go !';
+      timerEl.classList.remove('counting-up');
+      timerEl.style.fontSize = '52px';
+      guide.textContent = '';
+      pulse.className = 'pulse-circle hold';
+      pulse.style.transform = 'scale(0.95)';
+      ring.setAttribute('stroke-dashoffset', circumference);
+
+      if (remain <= 0) {
+        timerEl.style.fontSize = '';
+        pulse.style.transform = '';
+        advancePhase();
+      }
+      return;
+    }
+
     if (phase.type === 'prepare') {
       const remain = phase.duration - elapsed;
+      // Speak "trois / deux / un" during last 3 seconds
+      const floorRemain = Math.max(0, Math.floor(remain));
+      if (floorRemain >= 1 && floorRemain <= 3 && floorRemain !== state.session._lastCountBeat) {
+        state.session._lastCountBeat = floorRemain;
+        const words = { 3: 'trois', 2: 'deux', 1: 'un' };
+        speak(words[floorRemain]);
+        softBeep();
+        vibrate(80);
+      }
       phaseLabel.textContent = 'Prepare';
       cycleLabel.textContent = 'Installe-toi confortablement';
       timerEl.textContent = fmt(remain);
       timerEl.classList.remove('counting-up');
-      guide.textContent = 'Breathe up';
+      guide.textContent = floorRemain <= 3 && floorRemain >= 1 ? ['', 'UN', 'DEUX', 'TROIS'][floorRemain] : 'Breathe up';
       pulse.className = 'pulse-circle breathe';
       ring.setAttribute('stroke-dashoffset', circumference * (1 - (phase.duration - remain) / phase.duration));
-      if (remain <= 0) { softBeep(); vibrate(100); advancePhase(); }
+      if (remain <= 0) { vibrate(100); advancePhase(); }
     }
     else if (phase.type === 'rest') {
       const remain = phase.duration - elapsed;
+      // Speak "trois / deux / un" during last 3 seconds
+      const floorRemain = Math.max(0, Math.floor(remain));
+      if (floorRemain >= 1 && floorRemain <= 3 && floorRemain !== state.session._lastCountBeat) {
+        state.session._lastCountBeat = floorRemain;
+        const words = { 3: 'trois', 2: 'deux', 1: 'un' };
+        speak(words[floorRemain]);
+        softBeep();
+        vibrate(80);
+      }
       phaseLabel.textContent = 'Recover';
       cycleLabel.textContent = `Cycle ${phase.cycle}/${phase.total} — repos`;
       timerEl.textContent = fmt(remain);
       timerEl.classList.remove('counting-up');
-      guide.textContent = 'Breathe';
+      guide.textContent = floorRemain <= 3 && floorRemain >= 1 ? ['', 'UN', 'DEUX', 'TROIS'][floorRemain] : 'Breathe';
       pulse.className = 'pulse-circle breathe';
       ring.setAttribute('stroke-dashoffset', circumference * (1 - (phase.duration - remain) / phase.duration));
-      if (remain <= 0) { gong(); vibrate([200, 100, 200]); advancePhase(); }
+      if (remain <= 0) { vibrate([200, 100, 200]); advancePhase(); }
     }
     else if (phase.type === 'hold') {
       const remain = phase.duration - elapsed;
@@ -1718,8 +1837,11 @@
 
   function advancePhase() {
     if (!state.session) return;
+    if (window.speechSynthesis) window.speechSynthesis.cancel();
     state.session.phaseIdx++;
     state.session.phaseStart = performance.now();
+    state.session._lastCountBeat = -1;
+    state.session._speechQueued = false;
     if (state.session.phaseIdx >= state.session.cfg.phases.length) finishSession();
   }
 
@@ -1727,6 +1849,7 @@
     if (!state.session) return;
     state.paused = !state.paused;
     if (state.paused) {
+      if (window.speechSynthesis) window.speechSynthesis.cancel();
       state.session._pauseAt = performance.now();
       document.getElementById('pauseBtn').textContent = 'Reprendre';
     } else {
@@ -1738,6 +1861,7 @@
 
   function stopSession() {
     if (!state.session) return;
+    if (window.speechSynthesis) window.speechSynthesis.cancel();
     const phase = currentPhase();
     if (phase && phase.type === 'max-hold') {
       const elapsed = (performance.now() - state.session.phaseStart) / 1000;
@@ -1751,9 +1875,21 @@
   function finishSession() {
     if (!state.session) return;
     cancelAnimationFrame(state.session._raf);
+    releaseWakeLock();
     const s = state.session;
     const best = s.holds.length ? Math.max(...s.holds) : 0;
     if (best > state.bestEver) state.bestEver = best;
+    if (s.holds.length) {
+      state.history.push({
+        date: new Date().toISOString(),
+        mode: s.cfg.name,
+        holds: s.holds.slice(),
+        best,
+        total: s.totalHoldTime,
+        cycles: s.completedCycles,
+      });
+    }
+    saveData();
     document.getElementById('bestTime').textContent = state.bestEver ? fmt(state.bestEver) : '--:--';
     document.getElementById('statCycles').textContent = s.completedCycles;
     document.getElementById('statTotal').textContent = fmt(s.totalHoldTime);
@@ -1767,6 +1903,9 @@
     state.session = null;
     showScreen('screen-summary');
   }
+
+  // Show the saved personal best on load
+  document.getElementById('bestTime').textContent = state.bestEver ? fmt(state.bestEver) : '--:--';
 
   // ---------- PWA — service worker ----------
   if ('serviceWorker' in navigator) {
