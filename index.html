@@ -1327,53 +1327,7 @@
     if (navigator.vibrate) navigator.vibrate(pattern);
   }
 
-  // ---------- Speech ----------
-  // Pick a French voice once voices are available (iOS loads them asynchronously)
-  let frVoice = null;
-  function pickFrenchVoice() {
-    if (!window.speechSynthesis) return;
-    const voices = window.speechSynthesis.getVoices() || [];
-    frVoice = voices.find(v => v.lang === 'fr-FR' && v.localService)
-           || voices.find(v => v.lang === 'fr-FR')
-           || voices.find(v => (v.lang || '').toLowerCase().startsWith('fr'))
-           || null;
-  }
-  if (window.speechSynthesis) {
-    pickFrenchVoice();
-    window.speechSynthesis.addEventListener?.('voiceschanged', pickFrenchVoice);
-  }
 
-  // Keep a reference to the current utterance: some engines drop it if garbage-collected
-  let currentUtterance = null;
-  function speak(text) {
-    const synth = window.speechSynthesis;
-    if (!synth) return;
-    if (!frVoice) pickFrenchVoice();
-    // Do NOT call cancel() right before speak(): on iOS Safari it often swallows the next utterance.
-    // Words are 1 s apart and very short, so the queue never piles up.
-    if (synth.paused) synth.resume();
-    const utter = new SpeechSynthesisUtterance(text);
-    utter.lang = 'fr-FR';
-    if (frVoice) utter.voice = frVoice;
-    utter.rate = 1.0;
-    utter.pitch = 1.0;
-    utter.volume = 1.0;
-    currentUtterance = utter;
-    synth.speak(utter);
-  }
-
-  // Must run inside a user tap: iOS only allows speech once a real (non-empty) utterance
-  // has been started from a gesture. An empty string is ignored and leaves speech locked.
-  function unlockSpeech() {
-    const synth = window.speechSynthesis;
-    if (!synth) return;
-    pickFrenchVoice();
-    const u = new SpeechSynthesisUtterance(' ');
-    u.lang = 'fr-FR';
-    u.volume = 0;
-    if (frVoice) u.voice = frVoice;
-    synth.speak(u);
-  }
 
   // ---------- Modes ----------
   const previewCfg = { mode: null, cycles: 8, hold: 60, restStart: 120, restEnd: 15, holdStart: 60, holdEnd: 165, rest: 120 };
@@ -1677,8 +1631,6 @@
   function startSession(cfg) {
     ensureAudio();
     requestWakeLock();
-    // Unlock speech synthesis on iOS during the user-gesture call stack
-    unlockSpeech();
     const phasesWithCountdowns = insertCountdownsBeforeHolds(cfg.phases);
     state.session = {
       cfg: { ...cfg, phases: phasesWithCountdowns },
@@ -1688,7 +1640,7 @@
       totalHoldTime: 0,
       completedCycles: 0,
       _lastCountBeat: -1,
-      _speechQueued: false,
+      _goCued: false,
     };
     state.paused = false;
     document.getElementById('pauseBtn').textContent = 'Pause';
@@ -1728,10 +1680,9 @@
     if (phase.type === 'pre-hold') {
       const remain = phase.duration - elapsed;
 
-      // Speak "go" + gong once
-      if (!state.session._speechQueued) {
-        state.session._speechQueued = true;
-        speak('go');
+      // Gong once at the start of the "Go !" splash
+      if (!state.session._goCued) {
+        state.session._goCued = true;
         gong();
         vibrate([100, 60, 100]);
       }
@@ -1756,12 +1707,10 @@
 
     if (phase.type === 'prepare') {
       const remain = phase.duration - elapsed;
-      // Speak "trois / deux / un" during last 3 seconds
+      // Beep + vibrate on each of the last 3 seconds
       const floorRemain = Math.max(0, Math.floor(remain));
       if (floorRemain >= 1 && floorRemain <= 3 && floorRemain !== state.session._lastCountBeat) {
         state.session._lastCountBeat = floorRemain;
-        const words = { 3: 'trois', 2: 'deux', 1: 'un' };
-        speak(words[floorRemain]);
         softBeep();
         vibrate(80);
       }
@@ -1776,12 +1725,10 @@
     }
     else if (phase.type === 'rest') {
       const remain = phase.duration - elapsed;
-      // Speak "trois / deux / un" during last 3 seconds
+      // Beep + vibrate on each of the last 3 seconds
       const floorRemain = Math.max(0, Math.floor(remain));
       if (floorRemain >= 1 && floorRemain <= 3 && floorRemain !== state.session._lastCountBeat) {
         state.session._lastCountBeat = floorRemain;
-        const words = { 3: 'trois', 2: 'deux', 1: 'un' };
-        speak(words[floorRemain]);
         softBeep();
         vibrate(80);
       }
@@ -1870,11 +1817,10 @@
 
   function advancePhase() {
     if (!state.session) return;
-    if (window.speechSynthesis) window.speechSynthesis.cancel();
     state.session.phaseIdx++;
     state.session.phaseStart = performance.now();
     state.session._lastCountBeat = -1;
-    state.session._speechQueued = false;
+    state.session._goCued = false;
     if (state.session.phaseIdx >= state.session.cfg.phases.length) finishSession();
   }
 
@@ -1882,7 +1828,6 @@
     if (!state.session) return;
     state.paused = !state.paused;
     if (state.paused) {
-      if (window.speechSynthesis) window.speechSynthesis.cancel();
       state.session._pauseAt = performance.now();
       document.getElementById('pauseBtn').textContent = 'Reprendre';
     } else {
@@ -1894,7 +1839,6 @@
 
   function stopSession() {
     if (!state.session) return;
-    if (window.speechSynthesis) window.speechSynthesis.cancel();
     const phase = currentPhase();
     if (phase && phase.type === 'max-hold') {
       const elapsed = (performance.now() - state.session.phaseStart) / 1000;
