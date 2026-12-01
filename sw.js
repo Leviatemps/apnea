@@ -1,5 +1,5 @@
 // Paean service worker — network-first for HTML/manifest, cache-first for assets
-const VERSION = 'paean-v4';
+const VERSION = 'paean-v5';
 const STATIC_ASSETS = [
   './',
   './index.html',

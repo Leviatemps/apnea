@@ -1328,15 +1328,51 @@
   }
 
   // ---------- Speech ----------
-  function speak(text) {
+  // Pick a French voice once voices are available (iOS loads them asynchronously)
+  let frVoice = null;
+  function pickFrenchVoice() {
     if (!window.speechSynthesis) return;
-    window.speechSynthesis.cancel();
+    const voices = window.speechSynthesis.getVoices() || [];
+    frVoice = voices.find(v => v.lang === 'fr-FR' && v.localService)
+           || voices.find(v => v.lang === 'fr-FR')
+           || voices.find(v => (v.lang || '').toLowerCase().startsWith('fr'))
+           || null;
+  }
+  if (window.speechSynthesis) {
+    pickFrenchVoice();
+    window.speechSynthesis.addEventListener?.('voiceschanged', pickFrenchVoice);
+  }
+
+  // Keep a reference to the current utterance: some engines drop it if garbage-collected
+  let currentUtterance = null;
+  function speak(text) {
+    const synth = window.speechSynthesis;
+    if (!synth) return;
+    if (!frVoice) pickFrenchVoice();
+    // Do NOT call cancel() right before speak(): on iOS Safari it often swallows the next utterance.
+    // Words are 1 s apart and very short, so the queue never piles up.
+    if (synth.paused) synth.resume();
     const utter = new SpeechSynthesisUtterance(text);
     utter.lang = 'fr-FR';
-    utter.rate = 0.85;
+    if (frVoice) utter.voice = frVoice;
+    utter.rate = 1.0;
     utter.pitch = 1.0;
     utter.volume = 1.0;
-    window.speechSynthesis.speak(utter);
+    currentUtterance = utter;
+    synth.speak(utter);
+  }
+
+  // Must run inside a user tap: iOS only allows speech once a real (non-empty) utterance
+  // has been started from a gesture. An empty string is ignored and leaves speech locked.
+  function unlockSpeech() {
+    const synth = window.speechSynthesis;
+    if (!synth) return;
+    pickFrenchVoice();
+    const u = new SpeechSynthesisUtterance(' ');
+    u.lang = 'fr-FR';
+    u.volume = 0;
+    if (frVoice) u.voice = frVoice;
+    synth.speak(u);
   }
 
   // ---------- Modes ----------
@@ -1642,10 +1678,7 @@
     ensureAudio();
     requestWakeLock();
     // Unlock speech synthesis on iOS during the user-gesture call stack
-    if (window.speechSynthesis) {
-      window.speechSynthesis.cancel();
-      window.speechSynthesis.speak(new SpeechSynthesisUtterance(''));
-    }
+    unlockSpeech();
     const phasesWithCountdowns = insertCountdownsBeforeHolds(cfg.phases);
     state.session = {
       cfg: { ...cfg, phases: phasesWithCountdowns },
