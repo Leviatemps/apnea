@@ -605,6 +605,74 @@
     margin: 0 4px 12px;
   }
 
+  /* Progress tab */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+  .stat-card {
+    background: var(--bg-soft);
+    border: 1px solid rgba(0, 229, 255, 0.08);
+    border-radius: 14px;
+    padding: 12px 8px;
+    text-align: center;
+  }
+  .stat-card .k {
+    font-size: 10px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+  }
+  .stat-card .v {
+    font-size: 20px;
+    font-weight: 600;
+    color: var(--cyan);
+    margin-top: 4px;
+    font-variant-numeric: tabular-nums;
+  }
+  .chart-card {
+    background: var(--bg-soft);
+    border: 1px solid rgba(0, 229, 255, 0.08);
+    border-radius: 16px;
+    padding: 14px 10px 8px;
+    margin-bottom: 24px;
+  }
+  .chart-card svg { width: 100%; height: auto; display: block; }
+  .chart-card .grid { stroke: rgba(122, 152, 179, 0.15); stroke-width: 1; }
+  .chart-card .axis { fill: var(--muted); font-size: 9px; font-family: inherit; }
+  .chart-card .line { fill: none; stroke: var(--cyan); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  .chart-card .dot { fill: var(--bg-deep); stroke: var(--cyan); stroke-width: 1.5; }
+  .chart-card .dot.record { fill: var(--cyan); }
+  .session-list { display: grid; gap: 8px; }
+  .session-row {
+    background: var(--bg-soft);
+    border: 1px solid rgba(0, 229, 255, 0.06);
+    border-radius: 12px;
+    padding: 12px 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .session-mode { font-size: 14px; font-weight: 500; }
+  .session-date { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .session-best { font-size: 16px; font-weight: 600; color: var(--cyan); font-variant-numeric: tabular-nums; }
+  .empty-state {
+    color: var(--muted);
+    font-size: 13px;
+    text-align: center;
+    padding: 20px 12px;
+    line-height: 1.5;
+  }
+  .preview-hint {
+    font-size: 12px;
+    color: var(--cyan-soft);
+    text-align: center;
+    margin: -6px 0 16px;
+    line-height: 1.5;
+  }
+
   /* Preview */
   .preview-header {
     text-align: center;
@@ -904,6 +972,19 @@
       </div>
     </div>
 
+    <!-- Tab : Progrès -->
+    <div class="tab-pane" id="tab-progress">
+      <div class="stats-grid">
+        <div class="stat-card"><div class="k">Progression</div><div class="v" id="progGain">—</div></div>
+        <div class="stat-card"><div class="k">Séances</div><div class="v" id="progCount">0</div></div>
+        <div class="stat-card"><div class="k">Série</div><div class="v" id="progStreak">0 j</div></div>
+      </div>
+      <div class="tab-section-title">Évolution du Max Hold</div>
+      <div class="chart-card" id="progChart"></div>
+      <div class="tab-section-title">Dernières séances</div>
+      <div class="session-list" id="progList"></div>
+    </div>
+
     <!-- Bottom navigation -->
     <nav class="bottom-nav">
       <button class="nav-tab" onclick="showTab('prepare')" id="navtab-prepare">
@@ -913,6 +994,10 @@
       <button class="nav-tab active" onclick="showTab('practice')" id="navtab-practice">
         <svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2"/><path d="M9 2h6"/><path d="M12 2v3"/></svg>
         <span class="nav-label">Pratiquer</span>
+      </button>
+      <button class="nav-tab" onclick="showTab('progress')" id="navtab-progress">
+        <svg viewBox="0 0 24 24"><path d="M4 19h16"/><path d="M5 15l4 -5l4 3l6 -7"/><circle cx="19" cy="6" r="1"/></svg>
+        <span class="nav-label">Progrès</span>
       </button>
       <button class="nav-tab" onclick="showTab('learn')" id="navtab-learn">
         <svg viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2H6a2 2 0 0 1 -2 -2z"/><path d="M8 7h8"/><path d="M8 11h8"/><path d="M8 15h5"/></svg>
@@ -1112,6 +1197,8 @@
       <div class="preview-sub" id="previewSub">Tolérance au CO₂</div>
     </div>
 
+    <div class="preview-hint" id="previewHint"></div>
+
     <div id="previewConfig"></div>
 
     <div class="preview-summary" id="previewSummary"></div>
@@ -1200,6 +1287,9 @@
       const data = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
       state.bestEver = Number(data.bestEver) || 0;
       state.history = Array.isArray(data.history) ? data.history : [];
+      // The personal best is the best Max Hold (table holds have imposed durations)
+      const maxHolds = state.history.filter(h => h.mode === 'Max Hold').map(h => h.best || 0);
+      if (maxHolds.length) state.bestEver = Math.max(...maxHolds);
     } catch (e) { /* storage unavailable: keep defaults */ }
   }
   function saveData() {
@@ -1283,6 +1373,7 @@
     document.querySelectorAll('.nav-tab').forEach(b => b.classList.remove('active'));
     const navBtn = document.getElementById('navtab-' + name);
     if (navBtn) navBtn.classList.add('active');
+    if (name === 'progress') renderProgress();
   }
 
   function dismissDisclaimer() {
@@ -1330,20 +1421,38 @@
 
 
   // ---------- Modes ----------
+  function roundTo5(v) { return Math.max(5, Math.round(v / 5) * 5); }
   const previewCfg = { mode: null, cycles: 8, hold: 60, restStart: 120, restEnd: 15, holdStart: 60, holdEnd: 165, rest: 120 };
 
   function openMode(mode) {
     if (mode === 'co2' || mode === 'o2') {
       previewCfg.mode = mode;
       previewCfg.cycles = 8;
+      const pb = state.bestEver;
+      const hint = document.getElementById('previewHint');
       if (mode === 'co2') {
-        previewCfg.hold = 60;
+        // CO2 table: fixed hold at ~50% of personal best, rest 2:00 down to 0:15
+        previewCfg.hold = pb ? roundTo5(pb * 0.5) : 60;
         previewCfg.restStart = 120;
         previewCfg.restEnd = 15;
+        hint.textContent = pb
+          ? `Apnée calculée à 50 % de ton record (${fmt(pb)}). Ajustable ci-dessous.`
+          : 'Fais un Max Hold pour adapter cette table à ton niveau.';
       } else {
-        previewCfg.holdStart = 60;
-        previewCfg.holdEnd = 165;
+        // O2 table: last hold at ~80% of personal best, +15 s per cycle, rest fixed 2:00
+        if (pb) {
+          previewCfg.holdEnd = roundTo5(pb * 0.8);
+          // Start around 40% of PB, with an even step (5, 10 or 15 s) over the 7 increments
+          const span = Math.min(105, Math.ceil((previewCfg.holdEnd - pb * 0.4) / 35) * 35);
+          previewCfg.holdStart = Math.max(roundTo5(pb * 0.3), previewCfg.holdEnd - Math.max(35, span));
+        } else {
+          previewCfg.holdStart = 60;
+          previewCfg.holdEnd = 165;
+        }
         previewCfg.rest = 120;
+        hint.textContent = pb
+          ? `Dernier palier calculé à 80 % de ton record (${fmt(pb)}). Ajustable ci-dessous.`
+          : 'Fais un Max Hold pour adapter cette table à ton niveau.';
       }
       renderPreview();
       showScreen('screen-preview');
@@ -1380,7 +1489,9 @@
       const rest = Math.max(5, parseInt(previewCfg.rest) || 120);
       for (let i = 0; i < cycles; i++) {
         const t = cycles === 1 ? 0 : i / (cycles - 1);
-        const hold = Math.round(hStart + (hEnd - hStart) * t);
+        let hold = Math.round(hStart + (hEnd - hStart) * t);
+        // Keep round 5-second steps when both ends are multiples of 5
+        if (hStart % 5 === 0 && hEnd % 5 === 0) hold = Math.round(hold / 5) * 5;
         phases.push({ type: 'hold', duration: hold, cycle: i + 1, total: cycles });
         if (i < cycles - 1) phases.push({ type: 'rest', duration: rest, cycle: i + 1, total: cycles });
         rows.push({ n: i + 1, hold, rest: i < cycles - 1 ? rest : null });
@@ -1855,7 +1966,7 @@
     releaseWakeLock();
     const s = state.session;
     const best = s.holds.length ? Math.max(...s.holds) : 0;
-    if (best > state.bestEver) state.bestEver = best;
+    if (s.cfg.name === 'Max Hold' && best > state.bestEver) state.bestEver = best;
     if (s.holds.length) {
       state.history.push({
         date: new Date().toISOString(),
@@ -1867,6 +1978,7 @@
       });
     }
     saveData();
+    renderProgress();
     document.getElementById('bestTime').textContent = state.bestEver ? fmt(state.bestEver) : '--:--';
     document.getElementById('statCycles').textContent = s.completedCycles;
     document.getElementById('statTotal').textContent = fmt(s.totalHoldTime);
@@ -1880,6 +1992,89 @@
     state.session = null;
     showScreen('screen-summary');
   }
+
+  // ---------- Progress ----------
+  const dateFmt = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short' });
+  function dayKey(d) {
+    const x = new Date(d);
+    return `${x.getFullYear()}-${x.getMonth()}-${x.getDate()}`;
+  }
+
+  // Consecutive training days, ending today (or yesterday if not trained yet today)
+  function computeStreak() {
+    const days = new Set(state.history.map(h => dayKey(h.date)));
+    const d = new Date();
+    if (!days.has(dayKey(d))) d.setDate(d.getDate() - 1);
+    let n = 0;
+    while (days.has(dayKey(d))) { n++; d.setDate(d.getDate() - 1); }
+    return n;
+  }
+
+  function renderChart(sessions) {
+    const el = document.getElementById('progChart');
+    if (sessions.length < 2) {
+      el.innerHTML = `<div class="empty-state">${sessions.length ? 'Encore un Max Hold' : 'Fais deux Max Hold'} pour voir ta courbe de progression.</div>`;
+      return;
+    }
+    const pts = sessions.slice(-30);
+    const W = 320, H = 170, L = 34, R = 10, T = 10, B = 22;
+    const maxV = Math.max(...pts.map(p => p.best));
+    const step = maxV > 240 ? 60 : 30;
+    const top = Math.max(step, Math.ceil((maxV * 1.1) / step) * step);
+    const x = i => L + (W - L - R) * (i / (pts.length - 1));
+    const y = v => T + (H - T - B) * (1 - v / top);
+    const label = v => fmt(v).replace(/^0/, '');
+
+    let svg = '';
+    for (let v = 0; v <= top; v += step) {
+      svg += `<line class="grid" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/>`;
+      svg += `<text class="axis" x="${L - 6}" y="${y(v) + 3}" text-anchor="end">${label(v)}</text>`;
+    }
+    const line = pts.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.best).toFixed(1)}`).join(' ');
+    svg += `<path d="${line} L${x(pts.length - 1)},${y(0)} L${x(0)},${y(0)} Z" fill="url(#progFill)"/>`;
+    svg += `<path class="line" d="${line}"/>`;
+    const recordIdx = pts.reduce((bi, p, i) => (p.best > pts[bi].best ? i : bi), 0);
+    pts.forEach((p, i) => {
+      svg += `<circle class="dot${i === recordIdx ? ' record' : ''}" cx="${x(i)}" cy="${y(p.best)}" r="${i === recordIdx ? 4 : 3}"/>`;
+    });
+    svg += `<text class="axis" x="${x(0)}" y="${H - 6}">${dateFmt.format(new Date(pts[0].date))}</text>`;
+    svg += `<text class="axis" x="${x(pts.length - 1)}" y="${H - 6}" text-anchor="end">${dateFmt.format(new Date(pts[pts.length - 1].date))}</text>`;
+
+    el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Évolution du Max Hold">
+      <defs><linearGradient id="progFill" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#00e5ff" stop-opacity="0.25"/><stop offset="1" stop-color="#00e5ff" stop-opacity="0"/>
+      </linearGradient></defs>${svg}</svg>`;
+  }
+
+  function renderProgress() {
+    const h = state.history;
+    const maxHolds = h.filter(s => s.mode === 'Max Hold');
+    // Progress = personal best minus the first Max Hold ever recorded
+    const gain = maxHolds.length >= 2 ? state.bestEver - maxHolds[0].best : null;
+    document.getElementById('progGain').textContent = gain === null ? '—'
+      : gain >= 60 ? `+${Math.floor(gain / 60)}:${String(gain % 60).padStart(2, '0')}`
+      : `+${gain} s`;
+    document.getElementById('progCount').textContent = h.length;
+    document.getElementById('progStreak').textContent = computeStreak() + ' j';
+    renderChart(maxHolds);
+
+    const list = document.getElementById('progList');
+    if (!h.length) {
+      list.innerHTML = '<div class="empty-state">Aucune séance pour l\'instant.<br>Termine une séance pour la retrouver ici.</div>';
+      return;
+    }
+    list.innerHTML = h.slice(-30).reverse().map(sess => {
+      const n = sess.holds.length;
+      return `<div class="session-row">
+        <div>
+          <div class="session-mode">${sess.mode}</div>
+          <div class="session-date">${dateFmt.format(new Date(sess.date))} · ${n} apnée${n > 1 ? 's' : ''} · ${fmt(sess.total)} au total</div>
+        </div>
+        <div class="session-best">${fmt(sess.best)}</div>
+      </div>`;
+    }).join('');
+  }
+  renderProgress();
 
   // Show the saved personal best on load
   document.getElementById('bestTime').textContent = state.bestEver ? fmt(state.bestEver) : '--:--';
