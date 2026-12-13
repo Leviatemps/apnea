@@ -1,13 +1,13 @@
-# Paean — Apnea Trainer
+# Apnea — Entraînement à l'apnée
 
 Application web d'entraînement à l'apnée statique. Interface minimaliste, ambiance sous-marine.
 
 ## Modes
 
-- **CO₂ Table** — apnée fixe, repos décroissant. Tolérance au CO₂.
-- **O₂ Table** — apnée croissante, repos fixe. Tolérance à l'hypoxie.
+- **Table CO₂** — apnée fixe, repos décroissant. Tolérance au CO₂.
+- **Table O₂** — apnée croissante, repos fixe. Tolérance à l'hypoxie.
 - **Max Hold** — chronomètre libre pour le record personnel.
-- **Custom Session** — configuration libre du protocole.
+- **Séance libre** — configuration libre du protocole.
 - **Lexique** — définitions des termes clés de l'apnée.
 
 ## PWA

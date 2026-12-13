@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no" />
-<title>Paean — Apnea Trainer</title>
+<title>Apnea — Entraînement à l'apnée</title>
 <meta name="description" content="Entraînement à l'apnée statique : tables CO₂/O₂, Max Hold, sessions personnalisées." />
 <meta name="theme-color" content="#0a1929" />
 <link rel="manifest" href="manifest.webmanifest" />
@@ -12,22 +12,22 @@
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-<meta name="apple-mobile-web-app-title" content="Paean" />
+<meta name="apple-mobile-web-app-title" content="Apnea" />
 
 <!-- Open Graph (WhatsApp, Telegram, iMessage, Facebook…) -->
 <meta property="og:type" content="website" />
-<meta property="og:title" content="Paean — Apnea Trainer" />
+<meta property="og:title" content="Apnea — Entraînement à l'apnée" />
 <meta property="og:description" content="Entraînement à l'apnée statique : tables CO₂/O₂, Max Hold, échauffement guidé." />
 <meta property="og:url" content="https://leviatemps.github.io/apnea/" />
 <meta property="og:image" content="https://leviatemps.github.io/apnea/icons/og-image.png" />
 <meta property="og:image:width" content="1200" />
 <meta property="og:image:height" content="630" />
 <meta property="og:locale" content="fr_FR" />
-<meta property="og:site_name" content="Paean" />
+<meta property="og:site_name" content="Apnea" />
 
 <!-- Twitter Card -->
 <meta name="twitter:card" content="summary_large_image" />
-<meta name="twitter:title" content="Paean — Apnea Trainer" />
+<meta name="twitter:title" content="Apnea — Entraînement à l'apnée" />
 <meta name="twitter:description" content="Entraînement à l'apnée statique : tables CO₂/O₂, Max Hold, échauffement guidé." />
 <meta name="twitter:image" content="https://leviatemps.github.io/apnea/icons/og-image.png" />
 <style>
@@ -89,14 +89,16 @@
 
   .best {
     background: var(--bg-soft);
-    border-radius: 16px;
-    padding: 14px 18px;
-    margin: 0 0 24px;
+    border-radius: 999px;
+    padding: 6px 16px;
+    margin: -8px auto 22px;
     display: flex;
-    justify-content: space-between;
+    gap: 10px;
     align-items: center;
+    align-self: center;
     border: 1px solid rgba(0, 229, 255, 0.1);
   }
+  .best.hidden { display: none; }
 
   .best-label {
     font-size: 11px;
@@ -106,7 +108,7 @@
   }
 
   .best-value {
-    font-size: 24px;
+    font-size: 15px;
     font-weight: 600;
     color: var(--cyan);
     font-variant-numeric: tabular-nums;
@@ -605,6 +607,44 @@
     margin: 0 4px 12px;
   }
 
+  .config-grid.three { grid-template-columns: 1fr 1fr 1fr; }
+
+  /* Long-press stop button: a fill grows while the finger stays down */
+  .btn.hold-to-stop {
+    position: relative;
+    overflow: hidden;
+    -webkit-touch-callout: none;
+    touch-action: none;
+  }
+  .btn.hold-to-stop::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: rgba(255, 85, 119, 0.25);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 0.15s ease;
+  }
+  .btn.hold-to-stop.holding::after {
+    transform: scaleX(1);
+    transition: transform 1.2s linear;
+  }
+  .btn.hold-to-stop span { position: relative; z-index: 1; }
+
+  .session-del {
+    background: none;
+    border: none;
+    color: var(--muted);
+    opacity: 0.6;
+    font-size: 18px;
+    line-height: 1;
+    padding: 6px 0 6px 12px;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .session-del:active { opacity: 1; color: var(--danger); }
+  .session-right { display: flex; align-items: center; }
+
   /* Progress tab */
   .stats-grid {
     display: grid;
@@ -894,12 +934,12 @@
   <div class="screen active" id="screen-home">
     <div class="header">
       <div class="logo">APNEA</div>
-      <div class="subtitle">Breath Training</div>
+      <div class="subtitle">Entraînement à l'apnée</div>
     </div>
 
-    <div class="best">
+    <div class="best hidden" id="bestChip">
       <div>
-        <div class="best-label">Meilleur hold</div>
+        <div class="best-label">Record</div>
       </div>
       <div class="best-value" id="bestTime">--:--</div>
     </div>
@@ -936,19 +976,19 @@
       <div class="tab-section-title">Tables d'entraînement</div>
       <div class="modes">
         <button class="mode-card" onclick="openMode('co2')">
-          <div class="mode-title">CO₂ Table</div>
+          <div class="mode-title">Table CO₂</div>
           <div class="mode-desc">Repos décroissant, apnée fixe. Tolérance au CO₂.</div>
         </button>
         <button class="mode-card" onclick="openMode('o2')">
-          <div class="mode-title">O₂ Table</div>
+          <div class="mode-title">Table O₂</div>
           <div class="mode-desc">Apnée croissante, repos fixe. Tolérance à l'hypoxie.</div>
         </button>
         <button class="mode-card" onclick="openMode('max')">
           <div class="mode-title">Max Hold</div>
           <div class="mode-desc">Chronomètre libre pour battre ton record personnel.</div>
         </button>
-        <button class="mode-card" onclick="showScreen('screen-custom')">
-          <div class="mode-title">Custom Session</div>
+        <button class="mode-card" onclick="openMode('custom')">
+          <div class="mode-title">Séance libre</div>
           <div class="mode-desc">Définis ton propre protocole d'entraînement.</div>
         </button>
       </div>
@@ -964,7 +1004,7 @@
         </button>
         <button class="mode-card" onclick="shareApp()">
           <div class="mode-title">Partager l'app</div>
-          <div class="mode-desc">Envoie Paean à un ami pour qu'il puisse l'installer aussi.</div>
+          <div class="mode-desc">Envoie Apnea à un ami pour qu'il puisse l'installer aussi.</div>
         </button>
       </div>
       <div class="defs-intro" style="margin-top:24px">
@@ -1168,32 +1208,11 @@
     </div>
   </div>
 
-  <!-- Custom -->
-  <div class="screen" id="screen-custom">
-    <button class="back-btn" onclick="showScreen('screen-home')">← Retour</button>
-    <div class="header">
-      <div class="logo" style="font-size:22px">CUSTOM SESSION</div>
-    </div>
-    <div class="form-group">
-      <label class="form-label">Nombre de cycles</label>
-      <input class="form-input" type="number" id="cfgCycles" value="6" min="1" max="20">
-    </div>
-    <div class="form-group">
-      <label class="form-label">Durée d'apnée (secondes)</label>
-      <input class="form-input" type="number" id="cfgHold" value="60" min="5" max="600">
-    </div>
-    <div class="form-group">
-      <label class="form-label">Durée de repos (secondes)</label>
-      <input class="form-input" type="number" id="cfgRest" value="90" min="5" max="600">
-    </div>
-    <button class="btn primary" onclick="startCustom()" style="margin-top:12px">Démarrer</button>
-  </div>
-
   <!-- Preview (CO2 / O2 Tables) -->
   <div class="screen" id="screen-preview">
     <button class="back-btn" onclick="showScreen('screen-home')">← Retour</button>
     <div class="preview-header">
-      <div class="preview-title" id="previewTitle">CO₂ TABLE</div>
+      <div class="preview-title" id="previewTitle">TABLE CO₂</div>
       <div class="preview-sub" id="previewSub">Tolérance au CO₂</div>
     </div>
 
@@ -1210,14 +1229,14 @@
     </div>
     <div class="cycles-list" id="cyclesList"></div>
 
-    <button class="btn primary" onclick="startFromPreview()">Démarrer la session</button>
+    <button class="btn primary" onclick="startFromPreview()">Démarrer la séance</button>
   </div>
 
   <!-- Session -->
   <div class="screen" id="screen-session">
     <div class="session">
       <div>
-        <div class="phase-label" id="phaseLabel">Prepare</div>
+        <div class="phase-label" id="phaseLabel">Prépare-toi</div>
         <div class="cycle-label" id="cycleLabel">—</div>
       </div>
       <div class="ring-wrapper">
@@ -1234,7 +1253,7 @@
       </div>
       <div class="controls">
         <button class="btn" id="pauseBtn" onclick="togglePause()">Pause</button>
-        <button class="btn danger" onclick="stopSession()">Stop</button>
+        <button class="btn danger" id="stopBtn"><span id="stopLabel">Arrêter</span></button>
       </div>
     </div>
   </div>
@@ -1243,7 +1262,7 @@
   <div class="screen" id="screen-summary">
     <div class="summary">
       <div class="summary-emoji" id="summaryEmoji">🌊</div>
-      <div class="summary-title">Session terminée</div>
+      <div class="summary-title" id="summaryTitle">Séance terminée</div>
       <div class="summary-msg" id="summaryMsg">Bien joué, respire tranquillement.</div>
       <div class="stats">
         <div class="stat">
@@ -1255,7 +1274,7 @@
           <div class="stat-value" id="statTotal">0:00</div>
         </div>
         <div class="stat">
-          <div class="stat-label">Meilleur hold</div>
+          <div class="stat-label">Meilleure apnée</div>
           <div class="stat-value" id="statBest">0:00</div>
         </div>
         <div class="stat">
@@ -1287,9 +1306,13 @@
       const data = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
       state.bestEver = Number(data.bestEver) || 0;
       state.history = Array.isArray(data.history) ? data.history : [];
+      // Old English mode names -> French
+      const RENAMED = { 'CO₂ Table': 'Table CO₂', 'O₂ Table': 'Table O₂', 'Custom': 'Séance libre' };
+      state.history.forEach(h => { if (RENAMED[h.mode]) h.mode = RENAMED[h.mode]; });
       // The personal best is the best Max Hold (table holds have imposed durations)
       const maxHolds = state.history.filter(h => h.mode === 'Max Hold').map(h => h.best || 0);
       if (maxHolds.length) state.bestEver = Math.max(...maxHolds);
+      else if (state.history.length) state.bestEver = 0;
     } catch (e) { /* storage unavailable: keep defaults */ }
   }
   function saveData() {
@@ -1349,7 +1372,7 @@
 
   async function shareApp() {
     const data = {
-      title: 'Paean — Apnea Trainer',
+      title: 'Apnea — Entraînement à l\'apnée',
       text: 'Application d\'entraînement à l\'apnée statique. Inspire. Retiens. Libère.',
       url: 'https://leviatemps.github.io/apnea/'
     };
@@ -1423,9 +1446,17 @@
   // ---------- Modes ----------
   function roundTo5(v) { return Math.max(5, Math.round(v / 5) * 5); }
   const previewCfg = { mode: null, cycles: 8, hold: 60, restStart: 120, restEnd: 15, holdStart: 60, holdEnd: 165, rest: 120 };
+  // Free session settings are kept between openings
+  const customCfg = { cycles: 6, hold: 60, rest: 90 };
 
   function openMode(mode) {
-    if (mode === 'co2' || mode === 'o2') {
+    if (mode === 'custom') {
+      previewCfg.mode = 'custom';
+      Object.assign(previewCfg, customCfg);
+      document.getElementById('previewHint').textContent = 'Apnée et repos fixes, à toi de choisir.';
+      renderPreview();
+      showScreen('screen-preview');
+    } else if (mode === 'co2' || mode === 'o2') {
       previewCfg.mode = mode;
       previewCfg.cycles = 8;
       const pb = state.bestEver;
@@ -1471,7 +1502,16 @@
     const phases = [{ type: 'prepare', duration: 10 }];
     const rows = [];
 
-    if (previewCfg.mode === 'co2') {
+    if (previewCfg.mode === 'custom') {
+      const hold = Math.max(5, parseInt(previewCfg.hold) || 60);
+      const rest = Math.max(5, parseInt(previewCfg.rest) || 90);
+      for (let i = 0; i < cycles; i++) {
+        phases.push({ type: 'hold', duration: hold, cycle: i + 1, total: cycles });
+        if (i < cycles - 1) phases.push({ type: 'rest', duration: rest, cycle: i + 1, total: cycles });
+        rows.push({ n: i + 1, hold, rest: i < cycles - 1 ? rest : null });
+      }
+      return { name: 'Séance libre', phases, rows };
+    } else if (previewCfg.mode === 'co2') {
       const hold = Math.max(5, parseInt(previewCfg.hold) || 60);
       const rStart = Math.max(5, parseInt(previewCfg.restStart) || 120);
       const rEnd = Math.max(5, parseInt(previewCfg.restEnd) || 15);
@@ -1482,7 +1522,7 @@
         if (i < cycles - 1) phases.push({ type: 'rest', duration: rest, cycle: i + 1, total: cycles });
         rows.push({ n: i + 1, hold, rest: i < cycles - 1 ? rest : null });
       }
-      return { name: 'CO₂ Table', phases, rows };
+      return { name: 'Table CO₂', phases, rows };
     } else {
       const hStart = Math.max(5, parseInt(previewCfg.holdStart) || 60);
       const hEnd = Math.max(5, parseInt(previewCfg.holdEnd) || 165);
@@ -1496,20 +1536,43 @@
         if (i < cycles - 1) phases.push({ type: 'rest', duration: rest, cycle: i + 1, total: cycles });
         rows.push({ n: i + 1, hold, rest: i < cycles - 1 ? rest : null });
       }
-      return { name: 'O₂ Table', phases, rows };
+      return { name: 'Table O₂', phases, rows };
     }
   }
 
   function renderPreview() {
     const isCO2 = previewCfg.mode === 'co2';
-    document.getElementById('previewTitle').textContent = isCO2 ? 'CO₂ TABLE' : 'O₂ TABLE';
-    document.getElementById('previewSub').textContent = isCO2
+    const isCustom = previewCfg.mode === 'custom';
+    document.getElementById('previewTitle').textContent = isCustom ? 'SÉANCE LIBRE' : isCO2 ? 'TABLE CO₂' : 'TABLE O₂';
+    document.getElementById('previewSub').textContent = isCustom
+      ? 'Ton propre protocole'
+      : isCO2
       ? 'Apnée fixe, repos décroissant — tolérance au CO₂'
       : 'Apnée croissante, repos fixe — tolérance à l\'hypoxie';
 
     // Config inputs
     const cfgEl = document.getElementById('previewConfig');
-    if (isCO2) {
+    if (isCustom) {
+      cfgEl.innerHTML = `
+        <div class="config-grid three">
+          <div class="form-group">
+            <label class="form-label compact">Cycles</label>
+            <input class="form-input compact" type="number" min="1" max="20"
+                   value="${previewCfg.cycles}" oninput="updatePreview('cycles', this.value)">
+          </div>
+          <div class="form-group">
+            <label class="form-label compact">Apnée (s)</label>
+            <input class="form-input compact" type="number" min="5" max="600"
+                   value="${previewCfg.hold}" oninput="updatePreview('hold', this.value)">
+          </div>
+          <div class="form-group">
+            <label class="form-label compact">Repos (s)</label>
+            <input class="form-input compact" type="number" min="5" max="600"
+                   value="${previewCfg.rest}" oninput="updatePreview('rest', this.value)">
+          </div>
+        </div>
+      `;
+    } else if (isCO2) {
       cfgEl.innerHTML = `
         <div class="config-grid">
           <div class="form-group">
@@ -1583,12 +1646,13 @@
     document.getElementById('previewSummary').innerHTML = `
       <div class="cell"><div class="k">Apnée totale</div><div class="v">${fmt(totalHold)}</div></div>
       <div class="cell"><div class="k">Repos total</div><div class="v">${fmt(totalRest)}</div></div>
-      <div class="cell"><div class="k">Durée session</div><div class="v">${fmt(totalDuration)}</div></div>
+      <div class="cell"><div class="k">Durée totale</div><div class="v">${fmt(totalDuration)}</div></div>
     `;
   }
 
   function updatePreview(key, value) {
     previewCfg[key] = value;
+    if (previewCfg.mode === 'custom' && key in customCfg) customCfg[key] = value;
     // Only re-render the list & summary, not the inputs (to keep focus)
     const built = buildPhasesFromPreview();
     const listEl = document.getElementById('cyclesList');
@@ -1605,7 +1669,7 @@
     document.getElementById('previewSummary').innerHTML = `
       <div class="cell"><div class="k">Apnée totale</div><div class="v">${fmt(totalHold)}</div></div>
       <div class="cell"><div class="k">Repos total</div><div class="v">${fmt(totalRest)}</div></div>
-      <div class="cell"><div class="k">Durée session</div><div class="v">${fmt(totalDuration)}</div></div>
+      <div class="cell"><div class="k">Durée totale</div><div class="v">${fmt(totalDuration)}</div></div>
     `;
   }
 
@@ -1660,10 +1724,10 @@
       startSession({ name: 'Respiration carrée', phases });
     }
     else if (type === 'progressive') {
-      // Breathe-up + 3 holds: 30s, 45s, 60s with 60s rest
+      // Ventilation + 3 holds: 30s, 45s, 60s with 60s rest
       phases.push({
         type: 'breathe', duration: 60,
-        label: 'Breathe-up', subtitle: 'Respiration calme',
+        label: 'Ventilation', subtitle: 'Respiration calme',
         inhale: 5, holdIn: 0, exhale: 7, holdOut: 0
       });
       const holds = [30, 45, 60];
@@ -1699,7 +1763,7 @@
       // 4. Apnées progressives
       phases.push({
         type: 'breathe', duration: 45,
-        label: '4/4 — Breathe-up', subtitle: 'Avant les apnées',
+        label: '4/4 — Ventilation', subtitle: 'Avant les apnées',
         inhale: 5, holdIn: 0, exhale: 7, holdOut: 0
       });
       const holds = [30, 45, 60];
@@ -1711,18 +1775,6 @@
       });
       startSession({ name: 'Routine complète', phases });
     }
-  }
-
-  function startCustom() {
-    const cycles = parseInt(document.getElementById('cfgCycles').value) || 6;
-    const hold = parseInt(document.getElementById('cfgHold').value) || 60;
-    const rest = parseInt(document.getElementById('cfgRest').value) || 90;
-    const phases = [{ type: 'prepare', duration: 10 }];
-    for (let i = 0; i < cycles; i++) {
-      phases.push({ type: 'hold', duration: hold, cycle: i + 1, total: cycles });
-      if (i < cycles - 1) phases.push({ type: 'rest', duration: rest, cycle: i + 1, total: cycles });
-    }
-    startSession({ name: 'Custom', phases });
   }
 
   // ---------- Session runner ----------
@@ -1755,6 +1807,7 @@
     };
     state.paused = false;
     document.getElementById('pauseBtn').textContent = 'Pause';
+    setupStopButton();
     showScreen('screen-session');
     tick();
     if (state.session._raf) cancelAnimationFrame(state.session._raf);
@@ -1825,11 +1878,11 @@
         softBeep();
         vibrate(80);
       }
-      phaseLabel.textContent = 'Prepare';
+      phaseLabel.textContent = 'Prépare-toi';
       cycleLabel.textContent = 'Installe-toi confortablement';
       timerEl.textContent = fmt(remain);
       timerEl.classList.remove('counting-up');
-      guide.textContent = floorRemain <= 3 && floorRemain >= 1 ? ['', 'UN', 'DEUX', 'TROIS'][floorRemain] : 'Breathe up';
+      guide.textContent = floorRemain <= 3 && floorRemain >= 1 ? ['', 'UN', 'DEUX', 'TROIS'][floorRemain] : 'Respire calmement';
       pulse.className = 'pulse-circle breathe';
       ring.setAttribute('stroke-dashoffset', circumference * (1 - (phase.duration - remain) / phase.duration));
       if (remain <= 0) { vibrate(100); advancePhase(); }
@@ -1843,22 +1896,25 @@
         softBeep();
         vibrate(80);
       }
-      phaseLabel.textContent = 'Recover';
-      cycleLabel.textContent = `Cycle ${phase.cycle}/${phase.total} — repos`;
+      phaseLabel.textContent = 'Récupère';
+      const next = state.session.cfg.phases.slice(state.session.phaseIdx + 1).find(p => p.type === 'hold');
+      cycleLabel.textContent = next
+        ? `Cycle ${phase.cycle}/${phase.total} · prochaine apnée ${fmt(next.duration)}`
+        : `Cycle ${phase.cycle}/${phase.total} — repos`;
       timerEl.textContent = fmt(remain);
       timerEl.classList.remove('counting-up');
-      guide.textContent = floorRemain <= 3 && floorRemain >= 1 ? ['', 'UN', 'DEUX', 'TROIS'][floorRemain] : 'Breathe';
+      guide.textContent = floorRemain <= 3 && floorRemain >= 1 ? ['', 'UN', 'DEUX', 'TROIS'][floorRemain] : 'Respire';
       pulse.className = 'pulse-circle breathe';
       ring.setAttribute('stroke-dashoffset', circumference * (1 - (phase.duration - remain) / phase.duration));
       if (remain <= 0) { vibrate([200, 100, 200]); advancePhase(); }
     }
     else if (phase.type === 'hold') {
       const remain = phase.duration - elapsed;
-      phaseLabel.textContent = 'Hold';
+      phaseLabel.textContent = 'Apnée';
       cycleLabel.textContent = `Cycle ${phase.cycle}/${phase.total} — apnée`;
       timerEl.textContent = fmt(remain);
       timerEl.classList.remove('counting-up');
-      guide.textContent = 'Hold your breath';
+      guide.textContent = 'Relâche-toi';
       pulse.className = 'pulse-circle hold';
       ring.setAttribute('stroke-dashoffset', circumference * (1 - (phase.duration - remain) / phase.duration));
       if (remain <= 0) {
@@ -1872,17 +1928,17 @@
     }
     else if (phase.type === 'max-hold') {
       phaseLabel.textContent = 'Max Hold';
-      cycleLabel.textContent = 'Appuie sur Stop quand tu craques';
+      cycleLabel.textContent = 'Appuie sur Arrêter quand tu remontes';
       timerEl.textContent = fmt(elapsed);
       timerEl.classList.add('counting-up');
-      guide.textContent = 'Hold';
+      guide.textContent = 'Relâche-toi';
       pulse.className = 'pulse-circle hold';
       ring.setAttribute('stroke-dashoffset', 0);
     }
     else if (phase.type === 'breathe') {
       // Guided breathing with custom inhale/exhale rhythm
       const remain = phase.duration - elapsed;
-      phaseLabel.textContent = phase.label || 'Breathe';
+      phaseLabel.textContent = phase.label || 'Respire';
       cycleLabel.textContent = phase.subtitle || '';
       timerEl.textContent = fmt(remain);
       timerEl.classList.remove('counting-up');
@@ -1948,6 +2004,34 @@
     }
   }
 
+  // Stop button: immediate tap for Max Hold, press-and-hold 1.2 s for everything else
+  const STOP_HOLD_MS = 1200;
+  let stopTimer = null;
+  function isQuickStop() { return state.session && state.session.cfg.name === 'Max Hold'; }
+  function setupStopButton() {
+    const btn = document.getElementById('stopBtn');
+    const quick = isQuickStop();
+    btn.classList.toggle('hold-to-stop', !quick);
+    document.getElementById('stopLabel').textContent = quick ? 'Arrêter' : 'Maintenir pour arrêter';
+  }
+  function cancelStopHold() {
+    clearTimeout(stopTimer);
+    stopTimer = null;
+    document.getElementById('stopBtn').classList.remove('holding');
+  }
+  (function bindStopButton() {
+    const btn = document.getElementById('stopBtn');
+    btn.addEventListener('pointerdown', (e) => {
+      if (!state.session) return;
+      if (isQuickStop()) { stopSession(); return; }
+      e.preventDefault();
+      btn.classList.add('holding');
+      stopTimer = setTimeout(() => { cancelStopHold(); vibrate(60); stopSession(); }, STOP_HOLD_MS);
+    });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => btn.addEventListener(ev, cancelStopHold));
+    btn.addEventListener('contextmenu', (e) => e.preventDefault());
+  })();
+
   function stopSession() {
     if (!state.session) return;
     const phase = currentPhase();
@@ -1966,7 +2050,9 @@
     releaseWakeLock();
     const s = state.session;
     const best = s.holds.length ? Math.max(...s.holds) : 0;
-    if (s.cfg.name === 'Max Hold' && best > state.bestEver) state.bestEver = best;
+    const previousBest = state.bestEver;
+    const isRecord = s.cfg.name === 'Max Hold' && best > previousBest;
+    if (isRecord) state.bestEver = best;
     if (s.holds.length) {
       state.history.push({
         date: new Date().toISOString(),
@@ -1979,14 +2065,23 @@
     }
     saveData();
     renderProgress();
-    document.getElementById('bestTime').textContent = state.bestEver ? fmt(state.bestEver) : '--:--';
+    updateBestChip();
     document.getElementById('statCycles').textContent = s.completedCycles;
     document.getElementById('statTotal').textContent = fmt(s.totalHoldTime);
     document.getElementById('statBest').textContent = fmt(best);
     document.getElementById('statMode').textContent = s.cfg.name;
     const emoji = document.getElementById('summaryEmoji');
     const msg = document.getElementById('summaryMsg');
-    if (best >= 120) { emoji.textContent = '🐋'; msg.textContent = 'Performance remarquable. Respire et savoure.'; }
+    const title = document.getElementById('summaryTitle');
+    title.textContent = 'Séance terminée';
+    if (isRecord && previousBest > 0) {
+      const gain = best - previousBest;
+      emoji.textContent = '🏆';
+      title.textContent = 'Nouveau record !';
+      msg.textContent = `+${gain >= 60 ? fmt(gain) : gain + ' s'} par rapport à ton ancien record (${fmt(previousBest)}).`;
+    }
+    else if (isRecord) { emoji.textContent = '🏆'; title.textContent = 'Premier record !'; msg.textContent = 'Ton point de départ est posé. Les tables vont s\'adapter à ce temps.'; }
+    else if (best >= 120) { emoji.textContent = '🐋'; msg.textContent = 'Performance remarquable. Respire et savoure.'; }
     else if (best >= 60) { emoji.textContent = '🌊'; msg.textContent = 'Belle session. La progression est là.'; }
     else { emoji.textContent = '💨'; msg.textContent = 'Un pas de plus. Continue régulièrement.'; }
     state.session = null;
@@ -1994,6 +2089,25 @@
   }
 
   // ---------- Progress ----------
+  function updateBestChip() {
+    document.getElementById('bestTime').textContent = state.bestEver ? fmt(state.bestEver) : '--:--';
+    document.getElementById('bestChip').classList.toggle('hidden', !state.bestEver);
+  }
+  function recomputeBest() {
+    const maxHolds = state.history.filter(h => h.mode === 'Max Hold').map(h => h.best || 0);
+    state.bestEver = maxHolds.length ? Math.max(...maxHolds) : 0;
+  }
+  function deleteSession(index) {
+    const sess = state.history[index];
+    if (!sess) return;
+    const label = `${sess.mode} du ${dateFmt.format(new Date(sess.date))} (${fmt(sess.best)})`;
+    if (!confirm(`Supprimer la séance ${label} ?`)) return;
+    state.history.splice(index, 1);
+    recomputeBest();
+    saveData();
+    updateBestChip();
+    renderProgress();
+  }
   const dateFmt = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short' });
   function dayKey(d) {
     const x = new Date(d);
@@ -2063,21 +2177,25 @@
       list.innerHTML = '<div class="empty-state">Aucune séance pour l\'instant.<br>Termine une séance pour la retrouver ici.</div>';
       return;
     }
-    list.innerHTML = h.slice(-30).reverse().map(sess => {
+    const firstShown = Math.max(0, h.length - 30);
+    list.innerHTML = h.slice(firstShown).map((sess, k) => ({ sess, index: firstShown + k })).reverse().map(({ sess, index }) => {
       const n = sess.holds.length;
       return `<div class="session-row">
         <div>
           <div class="session-mode">${sess.mode}</div>
           <div class="session-date">${dateFmt.format(new Date(sess.date))} · ${n} apnée${n > 1 ? 's' : ''} · ${fmt(sess.total)} au total</div>
         </div>
-        <div class="session-best">${fmt(sess.best)}</div>
+        <div class="session-right">
+          <div class="session-best">${fmt(sess.best)}</div>
+          <button class="session-del" onclick="deleteSession(${index})" aria-label="Supprimer cette séance">×</button>
+        </div>
       </div>`;
     }).join('');
   }
   renderProgress();
 
   // Show the saved personal best on load
-  document.getElementById('bestTime').textContent = state.bestEver ? fmt(state.bestEver) : '--:--';
+  updateBestChip();
 
   // ---------- PWA — service worker ----------
   if ('serviceWorker' in navigator) {

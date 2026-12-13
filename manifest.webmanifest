@@ -1,7 +1,7 @@
 {
-  "name": "Paean — Apnea Trainer",
-  "short_name": "Paean",
-  "description": "Entraînement à l'apnée statique : tables CO₂/O₂, Max Hold et sessions personnalisées.",
+  "name": "Apnea — Entraînement à l'apnée",
+  "short_name": "Apnea",
+  "description": "Entraînement à l'apnée statique : tables CO₂/O₂, Max Hold et séances libres.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
@@ -9,7 +9,11 @@
   "background_color": "#050b14",
   "theme_color": "#0a1929",
   "lang": "fr",
-  "categories": ["health", "fitness", "lifestyle"],
+  "categories": [
+    "health",
+    "fitness",
+    "lifestyle"
+  ],
   "icons": [
     {
       "src": "icons/icon-192.png",

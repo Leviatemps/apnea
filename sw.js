@@ -1,5 +1,5 @@
-// Paean service worker — network-first for HTML/manifest, cache-first for assets
-const VERSION = 'paean-v7';
+// Apnea service worker — network-first for HTML/manifest, cache-first for assets
+const VERSION = 'apnea-v8';
 const STATIC_ASSETS = [
   './',
   './index.html',
